@@ -95,6 +95,7 @@ class TcpServerTransport extends Transport {
         this.server = net.createServer(sock => this.accept(sock));
         this.server.on('error', err => this.fail(`Server: ${err.message}`));
         this.server.listen(opts.port ?? 502, opts.bind || '0.0.0.0', () => {
+            this.emit('listening');
             this.emit('info', `Waiting for the gateway on ${this.describe()}`);
         });
     }

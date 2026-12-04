@@ -9,6 +9,7 @@ import { autoDecode, decodeAs, decodeCalendar, decodeClock, encodeCalendar, type
 import { buildFrame, buildQuery, type Frame, FrameParser, FrameType, toHex } from './lib/hesp';
 import { type ConnType, createTransport, listSerialPorts, type Transport } from './lib/transport';
 import { MAPPINGS_070, missingMappings } from './lib/defaults';
+import { registerUsedResource } from './lib/usedResources';
 import { decodeParam, PARAM_ACCESS, PARAM_NAMES, PARAM_UNITS, parseDpList, ROOM_PARAM_NAMES } from './lib/params';
 import {
     fallbackFolder,
@@ -518,7 +519,15 @@ class ProxonHesp extends utils.Adapter {
             this.log.info(msg);
             this.backoffMs = 1000;
             this.lastValid = Date.now();
+            if (c.connType === 'serial') {
+                // report the serial interface to js-controller 8, which warns when it is used twice
+                this.bg(registerUsedResource(this, 'serialPort', { port: c.serialPath, baudRate: c.serialBaud }));
+            }
         });
+        // TCP server: report the port to js-controller 8. The TCP client occupies no local port.
+        t.on('listening', () =>
+            this.bg(registerUsedResource(this, 'tcpPort', c.bind ? { port: c.port, bind: c.bind } : { port: c.port })),
+        );
         t.on('info', (msg: string) => this.log.info(msg));
         // TCP-Server: Gateway weg, Server wartet weiter
         t.on('down', () => this.setConnected(false));
