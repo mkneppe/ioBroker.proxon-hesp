@@ -211,6 +211,8 @@ class ProxonHesp extends utils.Adapter {
     private parser = new FrameParser();
     private reconnectTimer: ioBroker.Timeout | undefined;
     private backoffMs = 1000;
+    /** used resources already reported to js-controller in this run (see reportUsedResource) */
+    private usedResourcesReported = new Set<string>();
     private stopping = false;
     private lastValid = 0;
     private startedAt = Date.now();
@@ -521,18 +523,34 @@ class ProxonHesp extends utils.Adapter {
             this.lastValid = Date.now();
             if (c.connType === 'serial') {
                 // report the serial interface to js-controller 8, which warns when it is used twice
-                this.bg(registerUsedResource(this, 'serialPort', { port: c.serialPath, baudRate: c.serialBaud }));
+                this.reportUsedResource('serialPort', { port: c.serialPath, baudRate: c.serialBaud });
             }
         });
         // TCP server: report the port to js-controller 8. The TCP client occupies no local port.
         t.on('listening', () =>
-            this.bg(registerUsedResource(this, 'tcpPort', c.bind ? { port: c.port, bind: c.bind } : { port: c.port })),
+            this.reportUsedResource('tcpPort', c.bind ? { port: c.port, bind: c.bind } : { port: c.port }),
         );
         t.on('info', (msg: string) => this.log.info(msg));
         // TCP-Server: Gateway weg, Server wartet weiter
         t.on('down', () => this.setConnected(false));
         t.on('data', (chunk: Buffer) => this.onData(chunk));
         t.on('lost', (reason: string) => this.lost(reason));
+    }
+
+    /**
+     * Reports a used resource to js-controller once per adapter run. connect() runs again after every lost
+     * connection; the host drops the registrations of an instance when it starts, so once per run is enough.
+     *
+     * @param type the resource type
+     * @param data the resource
+     */
+    private reportUsedResource(type: 'tcpPort' | 'serialPort', data: Record<string, string | number>): void {
+        const key = `${type}:${JSON.stringify(data)}`;
+        if (this.usedResourcesReported.has(key)) {
+            return;
+        }
+        this.usedResourcesReported.add(key);
+        this.bg(registerUsedResource(this, type, data));
     }
 
     private shutdownSocket(): void {
