@@ -145,6 +145,7 @@ const io = {
         messagebox: true,
         nogit: true,
         mode: 'daemon',
+        declareUsedResources: true,
         type: 'climate-control',
         compact: true,
         connectionType: 'local',
