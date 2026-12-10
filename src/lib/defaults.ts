@@ -48,7 +48,7 @@ function flag(module: number, kind: 'R' | 'W', register: number, bit: number, na
 
 /**
  * Added in 0.7.0, all from telegrams that are on the bus anyway (no additional queries):
- * - 0x0208 (520) bit 28: defrost incl. lead and run-on ("MV-Abtau" on the central control unit)
+ * - 0x0208 (520) bit 28: brackets the defrost cycle (set ~15 s before 0x006C bit 7, cleared ~100 s after); not the "MV-Abtau" valve itself, that is 0x006C bit 7 (operation.valveDefrostIndicator)
  * - 0x0208 (520) bit 25: running fan level raised above the requested one by the controller (supply air temperature T1)
  * - 0x006C (108) bit 8: preheater on
  * - 0x01F8 (504), written by the central control unit: bit 10 level 2 because of low humidity, bit 9 level 4 because of CO2
