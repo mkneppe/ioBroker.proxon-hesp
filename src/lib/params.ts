@@ -23,7 +23,7 @@ export const PARAM_ACCESS: Record<number, string> = {
 
 /** Names of decoded parameters; "(presumably)" = inferred from value/unit/behaviour, not confirmed */
 export const PARAM_NAMES: Record<number, Translated> = {
-    0x022d: tr('T10 condenser', 'T10 Kondensator'),
+    0x022d: tr('T1 supply air', 'T1 Zuluft'),
     0x022e: tr('T7 extract air', 'T7 Abluft'),
     0x0230: tr('T4 exhaust air', 'T4 Fortluft'),
     0x0231: tr('T3 outdoor air', 'T3 Frischluft (außen)'),
@@ -31,7 +31,7 @@ export const PARAM_NAMES: Record<number, Translated> = {
     0x0191: tr('T6 evaporator', 'T6 Verdampfer'),
     0x0192: tr('T8 after preheater', 'T8 nach Vorwärmung'),
     0x0193: tr('T12 before condenser', 'T12 vor Kondensator'),
-    0x0194: tr('T1 supply air', 'T1 Zuluft'),
+    0x0194: tr('T10 condenser', 'T10 Kondensator'),
     0x0195: tr('T13 compressor', 'T13 Kompressor'),
     0x0226: tr(
         'Temperature of the central control unit room (from the central control unit)',
