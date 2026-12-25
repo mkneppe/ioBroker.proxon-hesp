@@ -628,8 +628,8 @@
                 },
                 "allowModeWrite": {
                     "type": "checkbox",
-                    "label": "Allow switching the operating mode and intensive ventilation",
-                    "help": "SET 0x0191 (Off, Eco summer, Eco winter, Comfort) and SET 0x019A (intensive ventilation on/off) to the central control unit (BDE). The BDE shows the change and passes it on to the unit; intensive ventilation runs for the duration set at the BDE. Creates the states unit.device.operatingMode and unit.device.intensiveVentilation. Save after enabling.",
+                    "label": "Allow control via the central control unit (BDE)",
+                    "help": "Writes to the central control unit (BDE): operating mode (SET 0x0191: Off, Eco summer, Eco winter, Comfort), intensive ventilation on/off (SET 0x019A), its duration (SET 0x0195) and the BDE setpoint (SET 0x0194, limited to the setpoint range above). The BDE shows the change and passes it on. Creates the states unit.device.operatingMode, intensiveVentilation, intensiveDuration and controlPanelSetpoint. Save after enabling.",
                     "newLine": true,
                     "hidden": "!data.allowWrite",
                     "xs": 12,
