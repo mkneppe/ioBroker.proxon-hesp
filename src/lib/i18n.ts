@@ -136,6 +136,17 @@ export const I18N: Record<string, Row> = {
         'Встановити годинник вентиляційної установки на системний час + зсув (налаштування)',
         '将通风机组时钟设为系统时间 + 偏移（设置）',
     ],
+    'Operating mode (writable, sent as SET 0x0191 to the central control unit)': [
+        'Режим работы (записываемый, отправляется как SET 0x0191 на центральный пульт управления)',
+        'Modo de funcionamento (gravável, enviado como SET 0x0191 para a unidade de comando central)',
+        'Bedrijfsmodus (schrijfbaar, wordt als SET 0x0191 naar het centrale bedieningspaneel gestuurd)',
+        "Mode de fonctionnement (modifiable, envoyé comme SET 0x0191 à l'unité de commande centrale)",
+        "Modalità operativa (scrivibile, inviata come SET 0x0191 all'unità di comando centrale)",
+        'Modo de funcionamiento (escribible, enviado como SET 0x0191 a la unidad de control central)',
+        'Tryb pracy (zapisywalny, wysyłany jako SET 0x0191 do centralnego panelu sterowania)',
+        'Режим роботи (записуваний, надсилається як SET 0x0191 на центральний пульт керування)',
+        '运行模式（可写，以 SET 0x0191 发送到中央控制面板）',
+    ],
     'All registers seen on the bus': [
         'Все регистры, замеченные на шине',
         'Todos os registos observados no barramento',

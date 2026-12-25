@@ -79,5 +79,7 @@
     "odd": "strano",
     "uint16": "uint16",
     "uint32": "uint32",
-    "uint8": "uint8"
+    "uint8": "uint8",
+    "Allow switching the operating mode": "Consenti il cambio della modalità operativa",
+    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "SET 0x0191 all'unità di comando centrale (BDE): Spento, Eco estate, Eco inverno, Comfort. La BDE mostra la nuova modalità e la trasmette all'apparecchio. Crea lo stato unit.device.operatingMode. Salvare dopo l'attivazione."
 }

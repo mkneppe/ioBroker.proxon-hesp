@@ -115,6 +115,8 @@ interface Config {
     allowHeaterWrite: boolean;
     /** Uhr des Lüftungsgeräts stellen (SET 1>2 0x032E) erlauben */
     allowClockWrite: boolean;
+    /** Betriebsart über das zentrale Bedienelement umschalten (SET 0x0191 an die BDE) erlauben */
+    allowModeWrite: boolean;
     /** gewünschter Versatz der Geräteuhr gegenüber der Systemzeit in Minuten */
     clockOffsetMin: number;
     /** Parameter des Lüftungsgeräts regelmäßig per Lese-Anfrage abfragen */
@@ -149,7 +151,7 @@ interface ParamDirectory {
 /** Ausstehender Schreibauftrag: Sollwert (SET 0x01FB) oder Heizelement-Freigabe (SET 0x0196) */
 interface WriteJob {
     /** clock: value = Versatz in Minuten, die Uhrzeit wird erst im Sendemoment ermittelt */
-    kind: 'setpoint' | 'heater' | 'clock';
+    kind: 'setpoint' | 'heater' | 'clock' | 'mode';
     mod: number;
     value: number;
     tries: number;
@@ -182,6 +184,18 @@ const QUERY_MAX_TRIES = 8;
 const QUERY_FAIL_RECONNECT = 12;
 /** Adresse des Lüftungsgeräts */
 const UNIT_ADDR = 2;
+/** zentrales Bedienelement (BDE) */
+const BDE_ADDR = 1;
+/**
+ * Betriebsart in der BDE (uint16: 0 Aus, 1 Eco-Sommer, 2 Eco-Winter, 3 Komfort). Steht nicht im Verzeichnis der BDE (0x0192 und
+ *  0x019D folgen mit). Die BDE übernimmt den Wert sofort, zeigt ihn an und meldet ihn mit SET 1>2 0x020A an das Gerät weiter.
+ */
+const BDE_MODE_DP = 0x0191;
+const UNIT_MODE_DP = 0x020a;
+/** Absenderadresse für Telegramme an die BDE (die BDE selbst ist 1); von der BDE angenommen */
+const OWN_ADDR = 3;
+/** Betriebsarten, die über 0x0191 getestet wurden (4 = Ofen ist nicht schaltbar getestet) */
+const MODE_STATES: Record<number, string> = { 0: 'Off', 1: 'Eco summer', 2: 'Eco winter', 3: 'Comfort' };
 /** Meta-Listen liefern je Anfrage 64 Einträge ab dem Offset im Sub-Selektor */
 const META_PAGE = 64;
 
@@ -237,6 +251,7 @@ class ProxonHesp extends utils.Adapter {
     private unitClock?: { sec: number; at: number };
     private writeQueue: WriteJob[] = [];
     private reportedSetpoint = new Map<number, number>();
+    private reportedMode: number | undefined;
     /** Raummodule mit schaltbarem Heizelement und zuletzt gemeldete Freigabe (0x0194 Bit 3) */
     private heaterMods = new Set<number>();
     private reportedHeater = new Map<number, boolean>();
@@ -464,6 +479,28 @@ class ProxonHesp extends utils.Adapter {
             });
             this.subscribeStates(this.clockButtonId());
         }
+        if (this.cfg.allowWrite && this.cfg.allowModeWrite) {
+            await this.ensureModule(UNIT_ADDR);
+            await this.ensureParents(this.modeId());
+            await this.ensureObject(this.modeId(), {
+                type: 'state',
+                common: {
+                    name: tr(
+                        'Operating mode (writable, sent as SET 0x0191 to the central control unit)',
+                        'Betriebsart (schreibbar, wird als SET 0x0191 an das zentrale Bedienelement gesendet)',
+                    ),
+                    type: 'number',
+                    role: 'level.mode',
+                    min: 0,
+                    max: 3,
+                    states: { ...MODE_STATES },
+                    read: true,
+                    write: true,
+                },
+            });
+            this.subscribeStates(this.modeId());
+            this.log.info('Operating mode switchable via the central control unit');
+        }
 
         await this.setupParameters();
 
@@ -660,6 +697,9 @@ class ProxonHesp extends utils.Adapter {
                 return;
             }
             case FrameType.Set:
+                if (f.src === BDE_ADDR && f.dst === UNIT_ADDR && f.dp === UNIT_MODE_DP && f.payload.length >= 2) {
+                    this.bg(this.onModeReport(f.payload.readUInt16LE(0)));
+                }
                 this.bg(this.handleValue('W', f.dst, f, 0));
                 return;
             case FrameType.Reject: {
@@ -674,6 +714,18 @@ class ProxonHesp extends utils.Adapter {
             }
             case FrameType.Confirm: {
                 const wj = this.writeQueue[0];
+                if (
+                    wj &&
+                    wj.kind === 'mode' &&
+                    wj.sentAt &&
+                    f.src === BDE_ADDR &&
+                    f.dst === OWN_ADDR &&
+                    f.dp === BDE_MODE_DP
+                ) {
+                    // die BDE quittiert sofort; als erledigt gilt der Auftrag erst, wenn sie die Betriebsart an das Gerät meldet
+                    this.log.debug(`Central control unit acknowledged SET 0x0191 (${Date.now() - wj.sentAt} ms)`);
+                    return;
+                }
                 if (
                     wj &&
                     wj.kind === 'clock' &&
@@ -1121,6 +1173,10 @@ class ProxonHesp extends utils.Adapter {
             this.requestHeater(id, state.val);
             return;
         }
+        if (id === `${this.namespace}.${this.modeId()}`) {
+            this.requestMode(state.val);
+            return;
+        }
         if (id === `${this.namespace}.paramRead.start` && state.val) {
             this.bg(this.readParameters());
         }
@@ -1215,6 +1271,56 @@ class ProxonHesp extends utils.Adapter {
         }
     }
 
+    private modeId(): string {
+        return `${this.moduleFolder(UNIT_ADDR)}.device.operatingMode`;
+    }
+
+    private requestMode(val: ioBroker.StateValue): void {
+        const value = Number(val);
+        if (!this.cfg.allowWrite || !this.cfg.allowModeWrite) {
+            return;
+        }
+        if (!Number.isInteger(value) || MODE_STATES[value] === undefined) {
+            this.log.warn(`Invalid operating mode ${val} – allowed: 0–3`);
+            this.restoreMode();
+            return;
+        }
+        this.writeQueue = this.writeQueue.filter(j => j.kind !== 'mode' || j.sentAt !== 0);
+        this.writeQueue.push({ kind: 'mode', mod: BDE_ADDR, value, tries: 0, sentAt: 0 });
+        this.log.info(`Operating mode request ${value} (${MODE_STATES[value]}) queued`);
+    }
+
+    /**
+     * die BDE meldet die Betriebsart alle ~11 s mit SET 1>2 0x020A an das Gerät
+     *
+     * @param value
+     */
+    private async onModeReport(value: number): Promise<void> {
+        if (!this.cfg.allowWrite || !this.cfg.allowModeWrite) {
+            return;
+        }
+        this.reportedMode = value;
+        const job = this.writeQueue[0];
+        let confirmed = false;
+        if (job && job.kind === 'mode' && job.sentAt && job.value === value) {
+            this.writeQueue.shift();
+            confirmed = true;
+            this.log.info(
+                `Operating mode ${value} (${MODE_STATES[value] ?? '?'}) confirmed by the central control unit`,
+            );
+        }
+        if (!this.writeQueue.some(j => j.kind === 'mode')) {
+            await this.write(this.modeId(), value, confirmed);
+        }
+    }
+
+    private restoreMode(): void {
+        if (this.reportedMode !== undefined) {
+            this.bg(this.setState(this.modeId(), this.reportedMode, true));
+            this.lastWritten.set(this.modeId(), { val: this.reportedMode, ts: Date.now() });
+        }
+    }
+
     private requestHeater(id: string, val: ioBroker.StateValue): void {
         const rel = id.substring(this.namespace.length + 1).replace(/\.heaterEnable$/, '');
         const mod = [...this.heaterMods].find(m => this.moduleFolder(m) === rel);
@@ -1301,6 +1407,9 @@ class ProxonHesp extends utils.Adapter {
                 this.writeQueue.shift();
                 if (job.kind === 'clock') {
                     this.log.warn('Clock setting not acknowledged – giving up');
+                } else if (job.kind === 'mode') {
+                    this.log.warn(`Operating mode ${job.value} not confirmed by the central control unit – giving up`);
+                    this.restoreMode();
                 } else if (job.kind === 'heater') {
                     this.log.warn(`Heater enable ${job.value} for module ${job.mod} not confirmed – giving up`);
                     this.restoreHeater(job.mod);
@@ -1340,6 +1449,15 @@ class ProxonHesp extends utils.Adapter {
                 job.clockSent = minute;
                 job.tries++;
                 this.log.debug(`SET 0x032E = ${decodeCalendar(p)} sent (try ${job.tries})`);
+                return true;
+            }
+            if (job.kind === 'mode') {
+                const p = Buffer.alloc(2);
+                p.writeUInt16LE(job.value);
+                this.sock.write(buildFrame(FrameType.Set, OWN_ADDR, BDE_ADDR, BDE_MODE_DP, p));
+                job.sentAt = Date.now();
+                job.tries++;
+                this.log.debug(`SET 0x0191 = ${job.value} sent to the central control unit (try ${job.tries})`);
                 return true;
             }
             // Formate wie vom zentralen Bedienelement (BDE) gesendet: 0x01FB float32, 0x0196 uint16 (0/1)
@@ -2275,6 +2393,14 @@ class ProxonHesp extends utils.Adapter {
                     this.known.delete(id);
                 }
             }
+        }
+        const mode = this.modeId();
+        if (
+            !(this.cfg.allowWrite && this.cfg.allowModeWrite) &&
+            this.known.has(mode) &&
+            (await this.removeObject(mode, 'option disabled'))
+        ) {
+            this.known.delete(mode);
         }
         const clock = this.clockButtonId();
         if (

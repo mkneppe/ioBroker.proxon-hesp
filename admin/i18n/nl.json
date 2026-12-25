@@ -79,5 +79,7 @@
     "odd": "vreemd",
     "uint16": "uint16",
     "uint32": "uint32",
-    "uint8": "uint8"
+    "uint8": "uint8",
+    "Allow switching the operating mode": "Omschakelen van de bedrijfsmodus toestaan",
+    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "SET 0x0191 naar het centrale bedieningspaneel (BDE): Uit, Eco zomer, Eco winter, Comfort. Het BDE toont de nieuwe modus en geeft die door aan het apparaat. Maakt de state unit.device.operatingMode aan. Na inschakelen opslaan."
 }

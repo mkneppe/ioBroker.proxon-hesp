@@ -79,5 +79,7 @@
     "odd": "ungerade",
     "uint16": "uint16",
     "uint32": "uint32",
-    "uint8": "uint8"
+    "uint8": "uint8",
+    "Allow switching the operating mode": "Umschalten der Betriebsart erlauben",
+    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "SET 0x0191 an das zentrale Bedienelement (BDE): Aus, Eco-Sommer, Eco-Winter, Komfort. Die BDE zeigt die neue Betriebsart an und gibt sie an das Gerät weiter. Legt den Datenpunkt unit.device.operatingMode an. Nach dem Aktivieren speichern."
 }

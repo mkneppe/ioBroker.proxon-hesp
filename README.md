@@ -51,6 +51,7 @@ and read the parameters of all bus modules (read queries only).
 | `<module>.<name>` | Named values according to the **mappings** table (a leading `/` creates the state below the instance root) |
 | `<module>.registers.<R/W>_<DP>` | Every register seen: `value` (auto-decoded), `raw` (hex), `lastSeen`, `count` |
 | `<room>.heaterEnable` | Only if "enable/lock room heater" is enabled: writable (true/false), sent once as SET `0x0196` and acknowledged once the module reports the state in `0x0194` bit 3. The central control unit (BDE) is not informed. The key lock (`0x0199`) cannot be switched this way: the central control unit rewrites it about every 11 s |
+| `unit.device.operatingMode` | Only if "allow switching the operating mode" is enabled: writable (0 = Off, 1 = Eco summer, 2 = Eco winter, 3 = Comfort). Sent as SET `3>1 0x0191` to the central control unit (BDE); this register is not listed in the BDE's own directory. The BDE acknowledges at once, shows the new mode on its display and passes it on to the unit with its next SET `1>2 0x020A` (about every 11 s), together with the fan level it remembers for that mode. The state is acknowledged once that SET is seen; it also follows mode changes made at the BDE. Mode 4 (stove) is not offered (not tested) |
 | `unit.device.setClock` | Only if "allow setting the clock" is enabled: button; sets the clock of the ventilation unit (SET `1>2 0x032E`) to system time + offset (settings). The button "Set clock now" in the settings does the same. Only date, hour and minute are set – the unit keeps counting its own seconds; the minute is chosen so that the deviation is at most 30 s. The central control unit queries the time from the unit and then shows the new time |
 | `<room>.setpoint` | Only if writing is enabled: writable setpoint, sent as SET `0x01FB` to the room module and acknowledged after the module reports it back. It is sent only 2 s after the last change (sliders deliver intermediate values while dragging). It is sent in the bus gaps after `2>1 0x02D9` and after `40>1 0x0194` (only ~70 ms each); frames there often collide with bus traffic, so up to 10 attempts are made. So far an active key lock does not appear to prevent the module from accepting it |
 | `<module>.meta.*` | Self-description of a module (name, DP list, type codes, access, units, error text) |
@@ -59,7 +60,7 @@ and read the parameters of all bus modules (read queries only).
 
 `R` = reply of a module to a read query, `W` = value the master writes to the module. Register numbers in state IDs are decimal.
 
-The writable states (`setpoint`, `heaterEnable`, `setClock`) only exist while the corresponding option is enabled.
+The writable states (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`) only exist while the corresponding option is enabled.
 
 ## Upgrading from 0.5.x
 
@@ -109,6 +110,10 @@ h0 h1 h2 | id (uint32 LE) | len (nibbles) | payload | CRC16 LE
 Sources and acknowledgements: see [NOTICE.md](NOTICE.md).
 
 ## Changelog
+### **WORK IN PROGRESS**
+
+- Optional: switch the operating mode (Off, Eco summer, Eco winter, Comfort) via the central control unit: new state `unit.device.operatingMode`, sent as SET `0x0191` to the BDE (found by scanning all BDE addresses; not part of its directory). Tested on one unit
+
 ### 0.7.0 (2026-12-14)
 
 - Sensor names T1 (supply air) and T10 (condenser) unchanged: the swap in the 0.7.0 development version was wrong. The central control unit display shows element 0 of register 951 (0x022D) as T1 supply air and element 8 (0x0194) as T10 condenser (checked on two units). Installations that already ran the swap are swapped back once

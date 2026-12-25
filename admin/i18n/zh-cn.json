@@ -79,5 +79,7 @@
     "odd": "奇怪的",
     "uint16": "uint16",
     "uint32": "uint32",
-    "uint8": "uint8"
+    "uint8": "uint8",
+    "Allow switching the operating mode": "允许切换运行模式",
+    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "向中央控制面板 (BDE) 发送 SET 0x0191：关闭、Eco 夏季、Eco 冬季、舒适。BDE 显示新模式并将其传给设备。创建状态 unit.device.operatingMode。启用后请保存。"
 }

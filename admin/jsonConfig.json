@@ -626,6 +626,18 @@
                     "lg": 6,
                     "xl": 6
                 },
+                "allowModeWrite": {
+                    "type": "checkbox",
+                    "label": "Allow switching the operating mode",
+                    "help": "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.",
+                    "newLine": true,
+                    "hidden": "!data.allowWrite",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
                 "hdrParams": {
                     "type": "header",
                     "text": "Parameters of the ventilation unit",
