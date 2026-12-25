@@ -59,7 +59,8 @@ Nach dem Start erscheinen die Werte innerhalb weniger Sekunden. `info.connection
 | `<Modul>.<Name>` | Benannte Werte gemäß Tabelle **Zuordnungen** (Name mit führendem `/` = ab Instanzwurzel, z. B. `/controlPanelRoom.temperature`) |
 | `<Modul>.registers.<R/W>_<DP>` | Jedes mitgelesene Register: `value` (automatisch gedeutet: Zahl, Text oder Liste), `raw` (hex), `lastSeen`, `count` |
 | `<Raum>.heaterEnable` | nur bei „Heizelement freigeben/sperren erlauben“: schreibbar (true/false); wird einmalig als SET `0x0196` gesendet und bestätigt, sobald das Modul den Zustand in `0x0194` Bit 3 meldet. Das zentrale Bedienelement (BDE) erfährt davon nichts. Die Tastensperre (`0x0199`) ist so nicht schaltbar: das zentrale Bedienelement schreibt sie alle ~11 s neu |
-| `unit.device.operatingMode` | nur bei „Umschalten der Betriebsart erlauben“: schreibbar (0 = Aus, 1 = Eco-Sommer, 2 = Eco-Winter, 3 = Komfort). Wird als SET `3>1 0x0191` an das zentrale Bedienelement (BDE) gesendet; dieses Register steht nicht im Verzeichnis der BDE. Die BDE quittiert sofort, zeigt die neue Betriebsart im Display an und gibt sie mit ihrem nächsten SET `1>2 0x020A` (etwa alle 11 s) an das Gerät weiter, zusammen mit der Lüfterstufe, die sie sich für diese Betriebsart merkt. Der Datenpunkt wird bestätigt, sobald dieses SET zu sehen ist; er folgt auch Umschaltungen an der BDE. Betriebsart 4 (Ofen) wird nicht angeboten (nicht getestet) |
+| `unit.device.operatingMode` | nur bei „Umschalten der Betriebsart und der Intensivlüftung erlauben“: schreibbar (0 = Aus, 1 = Eco-Sommer, 2 = Eco-Winter, 3 = Komfort). Wird als SET `3>1 0x0191` an das zentrale Bedienelement (BDE) gesendet; dieses Register steht nicht im Verzeichnis der BDE. Die BDE quittiert sofort, zeigt die neue Betriebsart im Display an und gibt sie mit ihrem nächsten SET `1>2 0x020A` (etwa alle 11 s) an das Gerät weiter, zusammen mit der Lüfterstufe, die sie sich für diese Betriebsart merkt. Der Datenpunkt wird bestätigt, sobald dieses SET zu sehen ist; er folgt auch Umschaltungen an der BDE. Betriebsart 4 (Ofen) wird nicht angeboten (nicht getestet) |
+| `unit.device.intensiveVentilation` | gleiche Option: schaltbar (true = Intensivlüftung starten, false = beenden). Wird als SET `3>1 0x019A` (1 Byte) an die BDE gesendet; steht ebenfalls nicht in ihrem Verzeichnis. Die BDE startet die Intensivlüftung für die an der BDE eingestellte Dauer (Stufe 4) und meldet sie dem Gerät mit Bit 6 ihres SET `1>2 0x01F8`; der Datenpunkt wird bestätigt, sobald dieses Bit zu sehen ist, und folgt auch einer an der BDE gestarteten Intensivlüftung |
 | `unit.device.setClock` | nur bei „Uhr stellen erlauben“: Taste; stellt die Uhr des Lüftungsgeräts (SET `1>2 0x032E`) auf Systemzeit + Versatz (Einstellungen). Gleiches geht über die Taste „Uhr jetzt stellen“ in den Einstellungen. Gesetzt werden nur Datum, Stunde und Minute – die Sekunden zählt das Gerät selbst weiter; die Minute wird so gewählt, dass die Abweichung höchstens 30 s beträgt. Das zentrale Bedienelement fragt die Uhrzeit beim Gerät ab und zeigt dann die neue Zeit an |
 | `<Raum>.setpoint` | nur bei „Schreiben erlauben“: schreibbarer Sollwert; wird einmalig als SET `0x01FB` an das Raummodul gesendet und nach dessen Rückmeldung bestätigt. Gesendet wird erst 2 s nach der letzten Änderung (Schieberegler liefern beim Ziehen Zwischenwerte). Gesendet wird in den Buslücken nach `2>1 0x02D9` und nach `40>1 0x0194` (je nur ~70 ms); da Telegramme dort oft mit dem Busverkehr kollidieren, bis zu 10 Versuche. Eine aktive Tastensperre verhindert die Übernahme nach bisheriger Beobachtung nicht |
 | `<Modul>.meta.*` | Selbstauskunft der Module (Name, DP-Liste, Typcodes, Zugriff, Einheiten, Fehlertext), durch „Parameter lesen“ oder wenn der Master sie abfragt |
@@ -69,7 +70,7 @@ Nach dem Start erscheinen die Werte innerhalb weniger Sekunden. `info.connection
 `R` = Antwort des Moduls auf eine Leseanfrage, `W` = Wert, den der Master an das Modul schreibt.
 Registernummern sind dezimal (z. B. `R_951` = DP `0x03B7`).
 
-Die schreibbaren Datenpunkte (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`) gibt es nur, solange die jeweilige Option eingeschaltet ist.
+Die schreibbaren Datenpunkte (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`, `intensiveVentilation`) gibt es nur, solange die jeweilige Option eingeschaltet ist.
 
 ## Umstieg von 0.5.x
 
@@ -137,6 +138,7 @@ Quellen und Danksagung: siehe [NOTICE.md](NOTICE.md).
 ### **WORK IN PROGRESS**
 
 - Optional: Betriebsart (Aus, Eco-Sommer, Eco-Winter, Komfort) über das zentrale Bedienelement umschalten: neuer Datenpunkt `unit.device.operatingMode`, gesendet als SET `0x0191` an die BDE (gefunden durch Abfrage aller BDE-Adressen; steht nicht in ihrem Verzeichnis). An einem Gerät getestet
+- Mit derselben Option: Intensivlüftung starten/beenden: neuer Datenpunkt `unit.device.intensiveVentilation`, gesendet als SET `0x019A` an die BDE. An einem Gerät getestet
 
 ### 0.7.0 (2026-12-14)
 

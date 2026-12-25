@@ -80,6 +80,6 @@
     "uint16": "uint16",
     "uint32": "uint32",
     "uint8": "uint8",
-    "Allow switching the operating mode": "Omschakelen van de bedrijfsmodus toestaan",
-    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "SET 0x0191 naar het centrale bedieningspaneel (BDE): Uit, Eco zomer, Eco winter, Comfort. Het BDE toont de nieuwe modus en geeft die door aan het apparaat. Maakt de state unit.device.operatingMode aan. Na inschakelen opslaan."
+    "Allow switching the operating mode and intensive ventilation": "Omschakelen van bedrijfsmodus en intensieve ventilatie toestaan",
+    "SET 0x0191 (Off, Eco summer, Eco winter, Comfort) and SET 0x019A (intensive ventilation on/off) to the central control unit (BDE). The BDE shows the change and passes it on to the unit; intensive ventilation runs for the duration set at the BDE. Creates the states unit.device.operatingMode and unit.device.intensiveVentilation. Save after enabling.": "SET 0x0191 (Uit, Eco zomer, Eco winter, Comfort) en SET 0x019A (intensieve ventilatie aan/uit) naar het centrale bedieningspaneel (BDE). De BDE toont de wijziging en geeft deze door aan het apparaat; intensieve ventilatie loopt zo lang als op de BDE is ingesteld. Maakt de states unit.device.operatingMode en unit.device.intensiveVentilation aan. Na het inschakelen opslaan."
 }

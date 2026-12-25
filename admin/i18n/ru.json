@@ -80,6 +80,6 @@
     "uint16": "uint16",
     "uint32": "uint32",
     "uint8": "uint8",
-    "Allow switching the operating mode": "Разрешить переключение режима работы",
-    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "SET 0x0191 на центральный пульт управления (BDE): выкл., Eco лето, Eco зима, комфорт. BDE показывает новый режим и передаёт его устройству. Создаёт состояние unit.device.operatingMode. Сохраните после включения."
+    "Allow switching the operating mode and intensive ventilation": "Разрешить переключение режима работы и интенсивной вентиляции",
+    "SET 0x0191 (Off, Eco summer, Eco winter, Comfort) and SET 0x019A (intensive ventilation on/off) to the central control unit (BDE). The BDE shows the change and passes it on to the unit; intensive ventilation runs for the duration set at the BDE. Creates the states unit.device.operatingMode and unit.device.intensiveVentilation. Save after enabling.": "SET 0x0191 (Выкл., Эко лето, Эко зима, Комфорт) и SET 0x019A (интенсивная вентиляция вкл./выкл.) на центральный пульт управления (BDE). BDE показывает изменение и передаёт его устройству; интенсивная вентиляция работает в течение времени, заданного на BDE. Создаёт состояния unit.device.operatingMode и unit.device.intensiveVentilation. Сохраните после включения."
 }

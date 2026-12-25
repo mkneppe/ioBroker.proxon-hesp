@@ -151,7 +151,7 @@ interface ParamDirectory {
 /** Ausstehender Schreibauftrag: Sollwert (SET 0x01FB) oder Heizelement-Freigabe (SET 0x0196) */
 interface WriteJob {
     /** clock: value = Versatz in Minuten, die Uhrzeit wird erst im Sendemoment ermittelt */
-    kind: 'setpoint' | 'heater' | 'clock' | 'mode';
+    kind: 'setpoint' | 'heater' | 'clock' | 'mode' | 'intensive';
     mod: number;
     value: number;
     tries: number;
@@ -192,6 +192,11 @@ const BDE_ADDR = 1;
  */
 const BDE_MODE_DP = 0x0191;
 const UNIT_MODE_DP = 0x020a;
+/** Intensivlüftung ein/aus (uint8) am zentralen Bedienelement; nicht im Verzeichnis der BDE */
+const BDE_INTENSIVE_DP = 0x019a;
+/** Zustandswort BDE -> Gerät, Bit 6 = Intensivlüftung läuft */
+const UNIT_STATUS_DP = 0x01f8;
+const INTENSIVE_BIT = 0x40;
 /** Absenderadresse für Telegramme an die BDE (die BDE selbst ist 1); von der BDE angenommen */
 const OWN_ADDR = 3;
 /** Betriebsarten, die über 0x0191 getestet wurden (4 = Ofen ist nicht schaltbar getestet) */
@@ -252,6 +257,7 @@ class ProxonHesp extends utils.Adapter {
     private writeQueue: WriteJob[] = [];
     private reportedSetpoint = new Map<number, number>();
     private reportedMode: number | undefined;
+    private reportedIntensive: boolean | undefined;
     /** Raummodule mit schaltbarem Heizelement und zuletzt gemeldete Freigabe (0x0194 Bit 3) */
     private heaterMods = new Set<number>();
     private reportedHeater = new Map<number, boolean>();
@@ -499,7 +505,21 @@ class ProxonHesp extends utils.Adapter {
                 },
             });
             this.subscribeStates(this.modeId());
-            this.log.info('Operating mode switchable via the central control unit');
+            await this.ensureObject(this.intensiveId(), {
+                type: 'state',
+                common: {
+                    name: tr(
+                        'Intensive ventilation (switchable, sent as SET 0x019A to the central control unit)',
+                        'Intensivlüftung (schaltbar, wird als SET 0x019A an das zentrale Bedienelement gesendet)',
+                    ),
+                    type: 'boolean',
+                    role: 'switch',
+                    read: true,
+                    write: true,
+                },
+            });
+            this.subscribeStates(this.intensiveId());
+            this.log.info('Operating mode and intensive ventilation switchable via the central control unit');
         }
 
         await this.setupParameters();
@@ -700,6 +720,9 @@ class ProxonHesp extends utils.Adapter {
                 if (f.src === BDE_ADDR && f.dst === UNIT_ADDR && f.dp === UNIT_MODE_DP && f.payload.length >= 2) {
                     this.bg(this.onModeReport(f.payload.readUInt16LE(0)));
                 }
+                if (f.src === BDE_ADDR && f.dst === UNIT_ADDR && f.dp === UNIT_STATUS_DP && f.payload.length >= 1) {
+                    this.bg(this.onIntensiveReport((f.payload[0] & INTENSIVE_BIT) !== 0));
+                }
                 this.bg(this.handleValue('W', f.dst, f, 0));
                 return;
             case FrameType.Reject: {
@@ -716,14 +739,16 @@ class ProxonHesp extends utils.Adapter {
                 const wj = this.writeQueue[0];
                 if (
                     wj &&
-                    wj.kind === 'mode' &&
+                    (wj.kind === 'mode' || wj.kind === 'intensive') &&
                     wj.sentAt &&
                     f.src === BDE_ADDR &&
                     f.dst === OWN_ADDR &&
-                    f.dp === BDE_MODE_DP
+                    f.dp === (wj.kind === 'mode' ? BDE_MODE_DP : BDE_INTENSIVE_DP)
                 ) {
-                    // die BDE quittiert sofort; als erledigt gilt der Auftrag erst, wenn sie die Betriebsart an das Gerät meldet
-                    this.log.debug(`Central control unit acknowledged SET 0x0191 (${Date.now() - wj.sentAt} ms)`);
+                    // die BDE quittiert sofort; als erledigt gilt der Auftrag erst, wenn sie den Zustand an das Gerät meldet
+                    this.log.debug(
+                        `Central control unit acknowledged SET 0x${f.dp.toString(16).padStart(4, '0').toUpperCase()} (${Date.now() - wj.sentAt} ms)`,
+                    );
                     return;
                 }
                 if (
@@ -1177,6 +1202,10 @@ class ProxonHesp extends utils.Adapter {
             this.requestMode(state.val);
             return;
         }
+        if (id === `${this.namespace}.${this.intensiveId()}`) {
+            this.requestIntensive(state.val);
+            return;
+        }
         if (id === `${this.namespace}.paramRead.start` && state.val) {
             this.bg(this.readParameters());
         }
@@ -1314,6 +1343,54 @@ class ProxonHesp extends utils.Adapter {
         }
     }
 
+    private intensiveId(): string {
+        return `${this.moduleFolder(UNIT_ADDR)}.device.intensiveVentilation`;
+    }
+
+    private requestIntensive(val: ioBroker.StateValue): void {
+        if (!this.cfg.allowWrite || !this.cfg.allowModeWrite) {
+            return;
+        }
+        if (typeof val !== 'boolean' && val !== 0 && val !== 1) {
+            this.log.warn(`Invalid intensive ventilation request ${val} – allowed: true/false`);
+            this.restoreIntensive();
+            return;
+        }
+        const value = val === true || val === 1 ? 1 : 0;
+        this.writeQueue = this.writeQueue.filter(j => j.kind !== 'intensive' || j.sentAt !== 0);
+        this.writeQueue.push({ kind: 'intensive', mod: BDE_ADDR, value, tries: 0, sentAt: 0 });
+        this.log.info(`Intensive ventilation ${value ? 'on' : 'off'} queued`);
+    }
+
+    /**
+     * die BDE sendet ihr Zustandswort alle ~11 s mit SET 1>2 0x01F8 an das Gerät, Bit 6 = Intensivlüftung
+     *
+     * @param on
+     */
+    private async onIntensiveReport(on: boolean): Promise<void> {
+        if (!this.cfg.allowWrite || !this.cfg.allowModeWrite) {
+            return;
+        }
+        this.reportedIntensive = on;
+        const job = this.writeQueue[0];
+        let confirmed = false;
+        if (job && job.kind === 'intensive' && job.sentAt && (job.value === 1) === on) {
+            this.writeQueue.shift();
+            confirmed = true;
+            this.log.info(`Intensive ventilation ${on ? 'on' : 'off'} confirmed by the central control unit`);
+        }
+        if (!this.writeQueue.some(j => j.kind === 'intensive')) {
+            await this.write(this.intensiveId(), on, confirmed);
+        }
+    }
+
+    private restoreIntensive(): void {
+        if (this.reportedIntensive !== undefined) {
+            this.bg(this.setState(this.intensiveId(), this.reportedIntensive, true));
+            this.lastWritten.set(this.intensiveId(), { val: this.reportedIntensive, ts: Date.now() });
+        }
+    }
+
     private restoreMode(): void {
         if (this.reportedMode !== undefined) {
             this.bg(this.setState(this.modeId(), this.reportedMode, true));
@@ -1410,6 +1487,11 @@ class ProxonHesp extends utils.Adapter {
                 } else if (job.kind === 'mode') {
                     this.log.warn(`Operating mode ${job.value} not confirmed by the central control unit – giving up`);
                     this.restoreMode();
+                } else if (job.kind === 'intensive') {
+                    this.log.warn(
+                        `Intensive ventilation ${job.value ? 'on' : 'off'} not confirmed by the central control unit – giving up`,
+                    );
+                    this.restoreIntensive();
                 } else if (job.kind === 'heater') {
                     this.log.warn(`Heater enable ${job.value} for module ${job.mod} not confirmed – giving up`);
                     this.restoreHeater(job.mod);
@@ -1458,6 +1540,15 @@ class ProxonHesp extends utils.Adapter {
                 job.sentAt = Date.now();
                 job.tries++;
                 this.log.debug(`SET 0x0191 = ${job.value} sent to the central control unit (try ${job.tries})`);
+                return true;
+            }
+            if (job.kind === 'intensive') {
+                this.sock.write(
+                    buildFrame(FrameType.Set, OWN_ADDR, BDE_ADDR, BDE_INTENSIVE_DP, Buffer.from([job.value])),
+                );
+                job.sentAt = Date.now();
+                job.tries++;
+                this.log.debug(`SET 0x019A = ${job.value} sent to the central control unit (try ${job.tries})`);
                 return true;
             }
             // Formate wie vom zentralen Bedienelement (BDE) gesendet: 0x01FB float32, 0x0196 uint16 (0/1)
@@ -2394,13 +2485,14 @@ class ProxonHesp extends utils.Adapter {
                 }
             }
         }
-        const mode = this.modeId();
-        if (
-            !(this.cfg.allowWrite && this.cfg.allowModeWrite) &&
-            this.known.has(mode) &&
-            (await this.removeObject(mode, 'option disabled'))
-        ) {
-            this.known.delete(mode);
+        for (const id of [this.modeId(), this.intensiveId()]) {
+            if (
+                !(this.cfg.allowWrite && this.cfg.allowModeWrite) &&
+                this.known.has(id) &&
+                (await this.removeObject(id, 'option disabled'))
+            ) {
+                this.known.delete(id);
+            }
         }
         const clock = this.clockButtonId();
         if (

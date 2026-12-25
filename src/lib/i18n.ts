@@ -147,6 +147,17 @@ export const I18N: Record<string, Row> = {
         'Режим роботи (записуваний, надсилається як SET 0x0191 на центральний пульт керування)',
         '运行模式（可写，以 SET 0x0191 发送到中央控制面板）',
     ],
+    'Intensive ventilation (switchable, sent as SET 0x019A to the central control unit)': [
+        'Интенсивная вентиляция (переключаемая, отправляется как SET 0x019A на центральный пульт управления)',
+        'Ventilação intensiva (comutável, enviada como SET 0x019A para a unidade de comando central)',
+        'Intensieve ventilatie (schakelbaar, wordt als SET 0x019A naar het centrale bedieningspaneel gestuurd)',
+        "Ventilation intensive (commutable, envoyée comme SET 0x019A à l'unité de commande centrale)",
+        "Ventilazione intensiva (commutabile, inviata come SET 0x019A all'unità di comando centrale)",
+        'Ventilación intensiva (conmutable, enviada como SET 0x019A a la unidad de control central)',
+        'Wentylacja intensywna (przełączalna, wysyłana jako SET 0x019A do centralnego panelu sterowania)',
+        'Інтенсивна вентиляція (перемикається, надсилається як SET 0x019A на центральний пульт керування)',
+        '强力通风（可切换，以 SET 0x019A 发送到中央控制面板）',
+    ],
     'All registers seen on the bus': [
         'Все регистры, замеченные на шине',
         'Todos os registos observados no barramento',

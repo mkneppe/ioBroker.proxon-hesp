@@ -80,6 +80,6 @@
     "uint16": "uint16",
     "uint32": "uint32",
     "uint8": "uint8",
-    "Allow switching the operating mode": "Consenti il cambio della modalità operativa",
-    "SET 0x0191 to the central control unit (BDE): Off, Eco summer, Eco winter, Comfort. The BDE shows the new mode and passes it on to the unit. Creates the state unit.device.operatingMode. Save after enabling.": "SET 0x0191 all'unità di comando centrale (BDE): Spento, Eco estate, Eco inverno, Comfort. La BDE mostra la nuova modalità e la trasmette all'apparecchio. Crea lo stato unit.device.operatingMode. Salvare dopo l'attivazione."
+    "Allow switching the operating mode and intensive ventilation": "Consenti il cambio della modalità operativa e della ventilazione intensiva",
+    "SET 0x0191 (Off, Eco summer, Eco winter, Comfort) and SET 0x019A (intensive ventilation on/off) to the central control unit (BDE). The BDE shows the change and passes it on to the unit; intensive ventilation runs for the duration set at the BDE. Creates the states unit.device.operatingMode and unit.device.intensiveVentilation. Save after enabling.": "SET 0x0191 (Spento, Eco estate, Eco inverno, Comfort) e SET 0x019A (ventilazione intensiva on/off) all'unità di comando centrale (BDE). La BDE mostra la modifica e la inoltra all'apparecchio; la ventilazione intensiva dura il tempo impostato sulla BDE. Crea gli stati unit.device.operatingMode e unit.device.intensiveVentilation. Salvare dopo l'attivazione."
 }
