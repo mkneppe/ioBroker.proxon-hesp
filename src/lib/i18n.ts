@@ -180,6 +180,17 @@ export const I18N: Record<string, Row> = {
         'Тривалість інтенсивної вентиляції (записувана, SET 0x0195)',
         '强力通风持续时间（可写，SET 0x0195）',
     ],
+    'Fan level of the Eco operating modes (writable, SET 0x0196)': [
+        'Ступень вентилятора в режимах Eco (записываемая, SET 0x0196)',
+        'Nível do ventilador dos modos Eco (gravável, SET 0x0196)',
+        'Ventilatorstand van de Eco-bedrijfsmodi (schrijfbaar, SET 0x0196)',
+        'Niveau de ventilation des modes Eco (modifiable, SET 0x0196)',
+        'Livello del ventilatore delle modalità Eco (scrivibile, SET 0x0196)',
+        'Nivel del ventilador de los modos Eco (escribible, SET 0x0196)',
+        'Stopień wentylatora w trybach Eco (zapisywalny, SET 0x0196)',
+        'Ступінь вентилятора в режимах Eco (записувана, SET 0x0196)',
+        'Eco 运行模式的风机档位（可写，SET 0x0196）',
+    ],
     'All registers seen on the bus': [
         'Все регистры, замеченные на шине',
         'Todos os registos observados no barramento',

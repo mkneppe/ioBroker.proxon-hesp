@@ -151,7 +151,7 @@ interface ParamDirectory {
 /** Ausstehender Schreibauftrag: Sollwert (SET 0x01FB) oder Heizelement-Freigabe (SET 0x0196) */
 interface WriteJob {
     /** clock: value = Versatz in Minuten, die Uhrzeit wird erst im Sendemoment ermittelt */
-    kind: 'setpoint' | 'heater' | 'clock' | 'mode' | 'intensive' | 'bdeSetpoint' | 'intensiveDuration';
+    kind: 'setpoint' | 'heater' | 'clock' | 'mode' | 'intensive' | BdeSettingKind;
     mod: number;
     value: number;
     tries: number;
@@ -200,6 +200,15 @@ const INTENSIVE_BIT = 0x40;
 /** Raum-Sollwert der BDE (float32 °C) und Dauer der Intensivlüftung (uint8, min); beide nicht im Verzeichnis der BDE */
 const BDE_SETPOINT_DP = 0x0194;
 const BDE_INTENSIVE_DURATION_DP = 0x0195;
+/** Lüfterstufe der Eco-Betriebsarten (uint16, gemeinsam für Eco Sommer und Eco Winter); nicht im Verzeichnis der BDE */
+const BDE_ECO_FAN_LEVEL_DP = 0x0196;
+type BdeSettingKind = 'bdeSetpoint' | 'intensiveDuration' | 'ecoFanLevel';
+const BDE_SETTING_DP: Record<BdeSettingKind, number> = {
+    bdeSetpoint: BDE_SETPOINT_DP,
+    intensiveDuration: BDE_INTENSIVE_DURATION_DP,
+    ecoFanLevel: BDE_ECO_FAN_LEVEL_DP,
+};
+const isBdeSetting = (k: string): k is BdeSettingKind => k in BDE_SETTING_DP;
 /** Abfrageintervall der beiden BDE-Einstellungen (sie werden nicht von selbst auf dem Bus gesendet) */
 const BDE_POLL_MS = 60 * 1000;
 /** Absenderadresse für Telegramme an die BDE (die BDE selbst ist 1); von der BDE angenommen */
@@ -263,7 +272,7 @@ class ProxonHesp extends utils.Adapter {
     private reportedSetpoint = new Map<number, number>();
     private reportedMode: number | undefined;
     private reportedIntensive: boolean | undefined;
-    private bdeSettings: { setpoint?: number; duration?: number } = {};
+    private bdeSettings: Partial<Record<BdeSettingKind, number>> = {};
     private bdePollBusy = false;
     /** Raummodule mit schaltbarem Heizelement und zuletzt gemeldete Freigabe (0x0194 Bit 3) */
     private heaterMods = new Set<number>();
@@ -562,9 +571,28 @@ class ProxonHesp extends utils.Adapter {
                 },
             });
             this.subscribeStates(this.intensiveDurationId());
+            await this.ensureObject(this.ecoFanLevelId(), {
+                type: 'state',
+                common: {
+                    name: tr(
+                        'Fan level of the Eco operating modes (writable, SET 0x0196)',
+                        'Lüfterstufe der Eco-Betriebsarten (schreibbar, SET 0x0196)',
+                    ),
+                    type: 'number',
+                    role: 'level',
+                    min: 1,
+                    max: 4,
+                    step: 1,
+                    read: true,
+                    write: true,
+                },
+            });
+            this.subscribeStates(this.ecoFanLevelId());
             this.setInterval(() => this.bg(this.pollBdeSettings()), BDE_POLL_MS);
             this.setTimeout(() => this.bg(this.pollBdeSettings()), 5000);
-            this.log.info('Operating mode and intensive ventilation switchable via the central control unit');
+            this.log.info(
+                'Operating mode, intensive ventilation, setpoint and Eco fan level switchable via the central control unit',
+            );
         }
 
         await this.setupParameters();
@@ -784,24 +812,16 @@ class ProxonHesp extends utils.Adapter {
                 const wj = this.writeQueue[0];
                 if (
                     wj &&
-                    (wj.kind === 'bdeSetpoint' || wj.kind === 'intensiveDuration') &&
+                    isBdeSetting(wj.kind) &&
                     wj.sentAt &&
                     f.src === BDE_ADDR &&
                     f.dst === OWN_ADDR &&
-                    f.dp === (wj.kind === 'bdeSetpoint' ? BDE_SETPOINT_DP : BDE_INTENSIVE_DURATION_DP)
+                    f.dp === BDE_SETTING_DP[wj.kind]
                 ) {
                     this.writeQueue.shift();
-                    if (wj.kind === 'bdeSetpoint') {
-                        this.bdeSettings.setpoint = wj.value;
-                        this.log.info(`Setpoint ${wj.value} °C confirmed by the central control unit`);
-                        this.bg(this.write(this.bdeSetpointId(), wj.value, true));
-                    } else {
-                        this.bdeSettings.duration = wj.value;
-                        this.log.info(
-                            `Intensive ventilation duration ${wj.value} min confirmed by the central control unit`,
-                        );
-                        this.bg(this.write(this.intensiveDurationId(), wj.value, true));
-                    }
+                    this.bdeSettings[wj.kind] = wj.value;
+                    this.log.info(`${this.bdeSettingLabel(wj.kind, wj.value)} confirmed by the central control unit`);
+                    this.bg(this.write(this.bdeSettingId(wj.kind), wj.value, true));
                     return;
                 }
                 if (
@@ -1281,6 +1301,10 @@ class ProxonHesp extends utils.Adapter {
             this.requestBdeSetting('intensiveDuration', state.val);
             return;
         }
+        if (id === `${this.namespace}.${this.ecoFanLevelId()}`) {
+            this.requestBdeSetting('ecoFanLevel', state.val);
+            return;
+        }
         if (id === `${this.namespace}.paramRead.start` && state.val) {
             this.bg(this.readParameters());
         }
@@ -1467,7 +1491,27 @@ class ProxonHesp extends utils.Adapter {
         return `${this.moduleFolder(UNIT_ADDR)}.device.intensiveDuration`;
     }
 
-    private requestBdeSetting(kind: 'bdeSetpoint' | 'intensiveDuration', val: ioBroker.StateValue): void {
+    private ecoFanLevelId(): string {
+        return `${this.moduleFolder(UNIT_ADDR)}.device.ecoFanLevel`;
+    }
+
+    private bdeSettingId(kind: BdeSettingKind): string {
+        return kind === 'bdeSetpoint'
+            ? this.bdeSetpointId()
+            : kind === 'intensiveDuration'
+              ? this.intensiveDurationId()
+              : this.ecoFanLevelId();
+    }
+
+    private bdeSettingLabel(kind: BdeSettingKind, value: number): string {
+        return kind === 'bdeSetpoint'
+            ? `Setpoint ${value} °C`
+            : kind === 'intensiveDuration'
+              ? `Intensive ventilation duration ${value} min`
+              : `Eco fan level ${value}`;
+    }
+
+    private requestBdeSetting(kind: BdeSettingKind, val: ioBroker.StateValue): void {
         if (!this.cfg.allowWrite || !this.cfg.allowModeWrite) {
             return;
         }
@@ -1480,26 +1524,29 @@ class ProxonHesp extends utils.Adapter {
                 this.restoreBdeSetting(kind);
                 return;
             }
-        } else {
+        } else if (kind === 'intensiveDuration') {
             value = Math.round(n);
             if (!Number.isFinite(n) || value < 1 || value > 255) {
                 this.log.warn(`Invalid intensive ventilation duration ${val} – allowed: 1–255 min`);
                 this.restoreBdeSetting(kind);
                 return;
             }
+        } else {
+            value = Math.round(n);
+            if (!Number.isFinite(n) || value < 1 || value > 4) {
+                this.log.warn(`Invalid Eco fan level ${val} – allowed: 1–4`);
+                this.restoreBdeSetting(kind);
+                return;
+            }
         }
         this.writeQueue = this.writeQueue.filter(j => j.kind !== kind || j.sentAt !== 0);
         this.writeQueue.push({ kind, mod: BDE_ADDR, value, tries: 0, sentAt: 0 });
-        this.log.info(
-            kind === 'bdeSetpoint'
-                ? `Setpoint ${value} °C for the central control unit queued`
-                : `Intensive ventilation duration ${value} min queued`,
-        );
+        this.log.info(`${this.bdeSettingLabel(kind, value)} for the central control unit queued`);
     }
 
-    private restoreBdeSetting(kind: 'bdeSetpoint' | 'intensiveDuration'): void {
-        const v = kind === 'bdeSetpoint' ? this.bdeSettings.setpoint : this.bdeSettings.duration;
-        const id = kind === 'bdeSetpoint' ? this.bdeSetpointId() : this.intensiveDurationId();
+    private restoreBdeSetting(kind: BdeSettingKind): void {
+        const v = this.bdeSettings[kind];
+        const id = this.bdeSettingId(kind);
         if (v !== undefined) {
             this.bg(this.setState(id, v, true));
             this.lastWritten.set(id, { val: v, ts: Date.now() });
@@ -1517,14 +1564,19 @@ class ProxonHesp extends utils.Adapter {
             if (sp && sp.length >= 4 && !this.writeQueue.some(j => j.kind === 'bdeSetpoint')) {
                 const v = Math.round(sp.readFloatLE(0) * 10) / 10;
                 if (Number.isFinite(v)) {
-                    this.bdeSettings.setpoint = v;
+                    this.bdeSettings.bdeSetpoint = v;
                     await this.write(this.bdeSetpointId(), v);
                 }
             }
             const du = await this.query(BDE_ADDR, BDE_INTENSIVE_DURATION_DP);
             if (du && du.length >= 1 && !this.writeQueue.some(j => j.kind === 'intensiveDuration')) {
-                this.bdeSettings.duration = du[0];
+                this.bdeSettings.intensiveDuration = du[0];
                 await this.write(this.intensiveDurationId(), du[0]);
+            }
+            const eco = await this.query(BDE_ADDR, BDE_ECO_FAN_LEVEL_DP);
+            if (eco && eco.length >= 2 && !this.writeQueue.some(j => j.kind === 'ecoFanLevel')) {
+                this.bdeSettings.ecoFanLevel = eco.readUInt16LE(0);
+                await this.write(this.ecoFanLevelId(), this.bdeSettings.ecoFanLevel);
             }
         } finally {
             this.bdePollBusy = false;
@@ -1639,9 +1691,9 @@ class ProxonHesp extends utils.Adapter {
                         `Intensive ventilation ${job.value ? 'on' : 'off'} not confirmed by the central control unit – giving up`,
                     );
                     this.restoreIntensive();
-                } else if (job.kind === 'bdeSetpoint' || job.kind === 'intensiveDuration') {
+                } else if (isBdeSetting(job.kind)) {
                     this.log.warn(
-                        `${job.kind === 'bdeSetpoint' ? 'Setpoint' : 'Intensive ventilation duration'} ${job.value} not confirmed by the central control unit – giving up`,
+                        `${this.bdeSettingLabel(job.kind, job.value)} not confirmed by the central control unit – giving up`,
                     );
                     this.restoreBdeSetting(job.kind);
                 } else if (job.kind === 'heater') {
@@ -1694,15 +1746,18 @@ class ProxonHesp extends utils.Adapter {
                 this.log.debug(`SET 0x0191 = ${job.value} sent to the central control unit (try ${job.tries})`);
                 return true;
             }
-            if (job.kind === 'bdeSetpoint' || job.kind === 'intensiveDuration') {
+            if (isBdeSetting(job.kind)) {
                 let p: Buffer;
                 if (job.kind === 'bdeSetpoint') {
                     p = Buffer.alloc(4);
                     p.writeFloatLE(job.value);
+                } else if (job.kind === 'ecoFanLevel') {
+                    p = Buffer.alloc(2);
+                    p.writeUInt16LE(job.value);
                 } else {
                     p = Buffer.from([job.value]);
                 }
-                const dp = job.kind === 'bdeSetpoint' ? BDE_SETPOINT_DP : BDE_INTENSIVE_DURATION_DP;
+                const dp = BDE_SETTING_DP[job.kind];
                 this.sock.write(buildFrame(FrameType.Set, OWN_ADDR, BDE_ADDR, dp, p));
                 job.sentAt = Date.now();
                 job.tries++;
@@ -2654,7 +2709,13 @@ class ProxonHesp extends utils.Adapter {
                 }
             }
         }
-        for (const id of [this.modeId(), this.intensiveId(), this.bdeSetpointId(), this.intensiveDurationId()]) {
+        for (const id of [
+            this.modeId(),
+            this.intensiveId(),
+            this.bdeSetpointId(),
+            this.intensiveDurationId(),
+            this.ecoFanLevelId(),
+        ]) {
             if (
                 !(this.cfg.allowWrite && this.cfg.allowModeWrite) &&
                 this.known.has(id) &&
