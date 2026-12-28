@@ -56,6 +56,7 @@ and read the parameters of all bus modules (read queries only).
 | `unit.device.controlPanelSetpoint` | Same option: setpoint of the BDE in °C (0.5 steps, limited to the setpoint range of the room modules). Read from BDE 0x0194 every 60 s (changes at the display are not sent on the bus by themselves), written as SET `3>1 0x0194` (float32); acknowledged when the BDE confirms. The BDE passes it on to its room (`controlPanelRoom.setpoint`) |
 | `unit.device.intensiveDuration` | Same option: duration of intensive ventilation in minutes (BDE 0x0195, uint8). Read every 60 s, written as SET `3>1 0x0195` |
 | `unit.device.ecoFanLevel` | Same option: fan level of the Eco operating modes (BDE 0x0196, uint16, shared by Eco summer and Eco winter). Read every 60 s, written as SET `3>1 0x0196` |
+| `unit.device.heaterRelease` | Same option: release of the electric heating elements, the same setting as in the BDE menu (BDE 0x023F, uint16 0/1; 0x028F follows by itself). Read every 60 s, written as SET `3>1 0x023F`; the BDE display shows the change at once. The per-room switch `heaterEnable` remains separate |
 | `unit.device.setClock` | Only if "allow setting the clock" is enabled: button; sets the clock of the ventilation unit (SET `1>2 0x032E`) to system time + offset (settings). The button "Set clock now" in the settings does the same. Only date, hour and minute are set – the unit keeps counting its own seconds; the minute is chosen so that the deviation is at most 30 s. The central control unit queries the time from the unit and then shows the new time |
 | `<room>.setpoint` | Only if writing is enabled: writable setpoint, sent as SET `0x01FB` to the room module and acknowledged after the module reports it back. It is sent only 2 s after the last change (sliders deliver intermediate values while dragging). It is sent in the bus gaps after `2>1 0x02D9` and after `40>1 0x0194` (only ~70 ms each); frames there often collide with bus traffic, so up to 10 attempts are made. So far an active key lock does not appear to prevent the module from accepting it |
 | `<module>.meta.*` | Self-description of a module (name, DP list, type codes, access, units, error text) |
@@ -64,7 +65,7 @@ and read the parameters of all bus modules (read queries only).
 
 `R` = reply of a module to a read query, `W` = value the master writes to the module. Register numbers in state IDs are decimal.
 
-The writable states (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`, `intensiveVentilation`, `controlPanelSetpoint`, `intensiveDuration`, `ecoFanLevel`) only exist while the corresponding option is enabled.
+The writable states (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`, `intensiveVentilation`, `controlPanelSetpoint`, `intensiveDuration`, `ecoFanLevel`, `heaterRelease`) only exist while the corresponding option is enabled.
 
 ## Upgrading from 0.5.x
 
@@ -120,6 +121,7 @@ Sources and acknowledgements: see [NOTICE.md](NOTICE.md).
 - Same option: start/stop intensive ventilation: new state `unit.device.intensiveVentilation`, sent as SET `0x019A` to the BDE. Tested on one unit
 - Same option: BDE setpoint (`unit.device.controlPanelSetpoint`, 0x0194) and intensive ventilation duration (`unit.device.intensiveDuration`, 0x0195), read every 60 s. The option is now called "allow control via the central control unit (BDE)". Tested on one unit
 - Same option: Eco fan level (`unit.device.ecoFanLevel`, 0x0196, shared by both Eco modes), read every 60 s. Tested on one unit
+- Same option: release of the electric heating elements (`unit.device.heaterRelease`, 0x023F), read every 60 s. Tested on two units
 
 ### 0.7.0 (2026-12-14)
 

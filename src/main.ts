@@ -202,11 +202,14 @@ const BDE_SETPOINT_DP = 0x0194;
 const BDE_INTENSIVE_DURATION_DP = 0x0195;
 /** Lüfterstufe der Eco-Betriebsarten (uint16, gemeinsam für Eco Sommer und Eco Winter); nicht im Verzeichnis der BDE */
 const BDE_ECO_FAN_LEVEL_DP = 0x0196;
-type BdeSettingKind = 'bdeSetpoint' | 'intensiveDuration' | 'ecoFanLevel';
+/** Freigabe der Wärmeelemente (uint16 0/1, wie am Display der BDE); 0x028F folgt von selbst; nicht im Verzeichnis der BDE */
+const BDE_HEATER_RELEASE_DP = 0x023f;
+type BdeSettingKind = 'bdeSetpoint' | 'intensiveDuration' | 'ecoFanLevel' | 'heaterRelease';
 const BDE_SETTING_DP: Record<BdeSettingKind, number> = {
     bdeSetpoint: BDE_SETPOINT_DP,
     intensiveDuration: BDE_INTENSIVE_DURATION_DP,
     ecoFanLevel: BDE_ECO_FAN_LEVEL_DP,
+    heaterRelease: BDE_HEATER_RELEASE_DP,
 };
 const isBdeSetting = (k: string): k is BdeSettingKind => k in BDE_SETTING_DP;
 /** Abfrageintervall der beiden BDE-Einstellungen (sie werden nicht von selbst auf dem Bus gesendet) */
@@ -588,10 +591,24 @@ class ProxonHesp extends utils.Adapter {
                 },
             });
             this.subscribeStates(this.ecoFanLevelId());
+            await this.ensureObject(this.heaterReleaseId(), {
+                type: 'state',
+                common: {
+                    name: tr(
+                        'Release of the electric heating elements (writable, SET 0x023F)',
+                        'Freigabe der Wärmeelemente (schreibbar, SET 0x023F)',
+                    ),
+                    type: 'boolean',
+                    role: 'switch.enable',
+                    read: true,
+                    write: true,
+                },
+            });
+            this.subscribeStates(this.heaterReleaseId());
             this.setInterval(() => this.bg(this.pollBdeSettings()), BDE_POLL_MS);
             this.setTimeout(() => this.bg(this.pollBdeSettings()), 5000);
             this.log.info(
-                'Operating mode, intensive ventilation, setpoint and Eco fan level switchable via the central control unit',
+                'Operating mode, intensive ventilation, setpoint, Eco fan level and heater release switchable via the central control unit',
             );
         }
 
@@ -821,7 +838,7 @@ class ProxonHesp extends utils.Adapter {
                     this.writeQueue.shift();
                     this.bdeSettings[wj.kind] = wj.value;
                     this.log.info(`${this.bdeSettingLabel(wj.kind, wj.value)} confirmed by the central control unit`);
-                    this.bg(this.write(this.bdeSettingId(wj.kind), wj.value, true));
+                    this.bg(this.write(this.bdeSettingId(wj.kind), this.bdeStateValue(wj.kind, wj.value), true));
                     return;
                 }
                 if (
@@ -1305,6 +1322,10 @@ class ProxonHesp extends utils.Adapter {
             this.requestBdeSetting('ecoFanLevel', state.val);
             return;
         }
+        if (id === `${this.namespace}.${this.heaterReleaseId()}`) {
+            this.requestBdeSetting('heaterRelease', state.val);
+            return;
+        }
         if (id === `${this.namespace}.paramRead.start` && state.val) {
             this.bg(this.readParameters());
         }
@@ -1495,20 +1516,44 @@ class ProxonHesp extends utils.Adapter {
         return `${this.moduleFolder(UNIT_ADDR)}.device.ecoFanLevel`;
     }
 
+    private heaterReleaseId(): string {
+        return `${this.moduleFolder(UNIT_ADDR)}.device.heaterRelease`;
+    }
+
     private bdeSettingId(kind: BdeSettingKind): string {
-        return kind === 'bdeSetpoint'
-            ? this.bdeSetpointId()
-            : kind === 'intensiveDuration'
-              ? this.intensiveDurationId()
-              : this.ecoFanLevelId();
+        switch (kind) {
+            case 'bdeSetpoint':
+                return this.bdeSetpointId();
+            case 'intensiveDuration':
+                return this.intensiveDurationId();
+            case 'ecoFanLevel':
+                return this.ecoFanLevelId();
+            default:
+                return this.heaterReleaseId();
+        }
     }
 
     private bdeSettingLabel(kind: BdeSettingKind, value: number): string {
-        return kind === 'bdeSetpoint'
-            ? `Setpoint ${value} °C`
-            : kind === 'intensiveDuration'
-              ? `Intensive ventilation duration ${value} min`
-              : `Eco fan level ${value}`;
+        switch (kind) {
+            case 'bdeSetpoint':
+                return `Setpoint ${value} °C`;
+            case 'intensiveDuration':
+                return `Intensive ventilation duration ${value} min`;
+            case 'ecoFanLevel':
+                return `Eco fan level ${value}`;
+            default:
+                return `Heater release ${value ? 'on' : 'off'}`;
+        }
+    }
+
+    /**
+     * Wert des Datenpunkts zur BDE-Einstellung (die Wärmeelement-Freigabe ist ein boolean)
+     *
+     * @param kind Einstellung
+     * @param value Wert wie auf dem Bus
+     */
+    private bdeStateValue(kind: BdeSettingKind, value: number): number | boolean {
+        return kind === 'heaterRelease' ? value !== 0 : value;
     }
 
     private requestBdeSetting(kind: BdeSettingKind, val: ioBroker.StateValue): void {
@@ -1531,13 +1576,20 @@ class ProxonHesp extends utils.Adapter {
                 this.restoreBdeSetting(kind);
                 return;
             }
-        } else {
+        } else if (kind === 'ecoFanLevel') {
             value = Math.round(n);
             if (!Number.isFinite(n) || value < 1 || value > 4) {
                 this.log.warn(`Invalid Eco fan level ${val} – allowed: 1–4`);
                 this.restoreBdeSetting(kind);
                 return;
             }
+        } else {
+            if (typeof val !== 'boolean' && val !== 0 && val !== 1) {
+                this.log.warn(`Invalid heater release ${val} – allowed: true/false`);
+                this.restoreBdeSetting(kind);
+                return;
+            }
+            value = val ? 1 : 0;
         }
         this.writeQueue = this.writeQueue.filter(j => j.kind !== kind || j.sentAt !== 0);
         this.writeQueue.push({ kind, mod: BDE_ADDR, value, tries: 0, sentAt: 0 });
@@ -1545,15 +1597,16 @@ class ProxonHesp extends utils.Adapter {
     }
 
     private restoreBdeSetting(kind: BdeSettingKind): void {
-        const v = this.bdeSettings[kind];
+        const n = this.bdeSettings[kind];
         const id = this.bdeSettingId(kind);
-        if (v !== undefined) {
+        if (n !== undefined) {
+            const v = this.bdeStateValue(kind, n);
             this.bg(this.setState(id, v, true));
             this.lastWritten.set(id, { val: v, ts: Date.now() });
         }
     }
 
-    /** Sollwert und Intensivdauer der BDE lesen (Änderungen am Display erscheinen nicht von selbst auf dem Bus) */
+    /** Sollwert, Intensivdauer, Eco-Stufe und Wärmeelement-Freigabe der BDE lesen (Änderungen am Display erscheinen nicht von selbst auf dem Bus) */
     private async pollBdeSettings(): Promise<void> {
         if (this.bdePollBusy || !this.sock || !this.cfg.allowWrite || !this.cfg.allowModeWrite) {
             return;
@@ -1577,6 +1630,11 @@ class ProxonHesp extends utils.Adapter {
             if (eco && eco.length >= 2 && !this.writeQueue.some(j => j.kind === 'ecoFanLevel')) {
                 this.bdeSettings.ecoFanLevel = eco.readUInt16LE(0);
                 await this.write(this.ecoFanLevelId(), this.bdeSettings.ecoFanLevel);
+            }
+            const hr = await this.query(BDE_ADDR, BDE_HEATER_RELEASE_DP);
+            if (hr && hr.length >= 2 && !this.writeQueue.some(j => j.kind === 'heaterRelease')) {
+                this.bdeSettings.heaterRelease = hr.readUInt16LE(0) ? 1 : 0;
+                await this.write(this.heaterReleaseId(), this.bdeSettings.heaterRelease === 1);
             }
         } finally {
             this.bdePollBusy = false;
@@ -1751,7 +1809,7 @@ class ProxonHesp extends utils.Adapter {
                 if (job.kind === 'bdeSetpoint') {
                     p = Buffer.alloc(4);
                     p.writeFloatLE(job.value);
-                } else if (job.kind === 'ecoFanLevel') {
+                } else if (job.kind === 'ecoFanLevel' || job.kind === 'heaterRelease') {
                     p = Buffer.alloc(2);
                     p.writeUInt16LE(job.value);
                 } else {
@@ -2715,6 +2773,7 @@ class ProxonHesp extends utils.Adapter {
             this.bdeSetpointId(),
             this.intensiveDurationId(),
             this.ecoFanLevelId(),
+            this.heaterReleaseId(),
         ]) {
             if (
                 !(this.cfg.allowWrite && this.cfg.allowModeWrite) &&

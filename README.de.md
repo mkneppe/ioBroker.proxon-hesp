@@ -64,6 +64,7 @@ Nach dem Start erscheinen die Werte innerhalb weniger Sekunden. `info.connection
 | `unit.device.controlPanelSetpoint` | gleiche Option: Sollwert der BDE in °C (0,5er-Schritte, begrenzt auf den Sollwertbereich der Raummodule). Wird alle 60 s aus BDE 0x0194 gelesen (Änderungen am Display erscheinen nicht von selbst auf dem Bus) und als SET `3>1 0x0194` (float32) geschrieben; bestätigt, sobald die BDE quittiert. Die BDE gibt ihn an ihren Raum weiter (`controlPanelRoom.setpoint`) |
 | `unit.device.intensiveDuration` | gleiche Option: Dauer der Intensivlüftung in Minuten (BDE 0x0195, uint8). Wird alle 60 s gelesen und als SET `3>1 0x0195` geschrieben |
 | `unit.device.ecoFanLevel` | gleiche Option: Lüfterstufe der Eco-Betriebsarten (BDE 0x0196, uint16, gemeinsam für Eco Sommer und Eco Winter). Wird alle 60 s gelesen und als SET `3>1 0x0196` geschrieben |
+| `unit.device.heaterRelease` | gleiche Option: Freigabe der Wärmeelemente, dieselbe Einstellung wie im Menü der BDE (BDE 0x023F, uint16 0/1; 0x028F folgt von selbst). Wird alle 60 s gelesen und als SET `3>1 0x023F` geschrieben; das Display der BDE zeigt die Änderung sofort an. Der raumweise Schalter `heaterEnable` bleibt davon getrennt |
 | `unit.device.setClock` | nur bei „Uhr stellen erlauben“: Taste; stellt die Uhr des Lüftungsgeräts (SET `1>2 0x032E`) auf Systemzeit + Versatz (Einstellungen). Gleiches geht über die Taste „Uhr jetzt stellen“ in den Einstellungen. Gesetzt werden nur Datum, Stunde und Minute – die Sekunden zählt das Gerät selbst weiter; die Minute wird so gewählt, dass die Abweichung höchstens 30 s beträgt. Das zentrale Bedienelement fragt die Uhrzeit beim Gerät ab und zeigt dann die neue Zeit an |
 | `<Raum>.setpoint` | nur bei „Schreiben erlauben“: schreibbarer Sollwert; wird einmalig als SET `0x01FB` an das Raummodul gesendet und nach dessen Rückmeldung bestätigt. Gesendet wird erst 2 s nach der letzten Änderung (Schieberegler liefern beim Ziehen Zwischenwerte). Gesendet wird in den Buslücken nach `2>1 0x02D9` und nach `40>1 0x0194` (je nur ~70 ms); da Telegramme dort oft mit dem Busverkehr kollidieren, bis zu 10 Versuche. Eine aktive Tastensperre verhindert die Übernahme nach bisheriger Beobachtung nicht |
 | `<Modul>.meta.*` | Selbstauskunft der Module (Name, DP-Liste, Typcodes, Zugriff, Einheiten, Fehlertext), durch „Parameter lesen“ oder wenn der Master sie abfragt |
@@ -73,7 +74,7 @@ Nach dem Start erscheinen die Werte innerhalb weniger Sekunden. `info.connection
 `R` = Antwort des Moduls auf eine Leseanfrage, `W` = Wert, den der Master an das Modul schreibt.
 Registernummern sind dezimal (z. B. `R_951` = DP `0x03B7`).
 
-Die schreibbaren Datenpunkte (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`, `intensiveVentilation`, `controlPanelSetpoint`, `intensiveDuration`, `ecoFanLevel`) gibt es nur, solange die jeweilige Option eingeschaltet ist.
+Die schreibbaren Datenpunkte (`setpoint`, `heaterEnable`, `setClock`, `operatingMode`, `intensiveVentilation`, `controlPanelSetpoint`, `intensiveDuration`, `ecoFanLevel`, `heaterRelease`) gibt es nur, solange die jeweilige Option eingeschaltet ist.
 
 ## Umstieg von 0.5.x
 
@@ -144,6 +145,7 @@ Quellen und Danksagung: siehe [NOTICE.md](NOTICE.md).
 - Mit derselben Option: Intensivlüftung starten/beenden: neuer Datenpunkt `unit.device.intensiveVentilation`, gesendet als SET `0x019A` an die BDE. An einem Gerät getestet
 - Mit derselben Option: Sollwert der BDE (`unit.device.controlPanelSetpoint`, 0x0194) und Dauer der Intensivlüftung (`unit.device.intensiveDuration`, 0x0195), alle 60 s gelesen. Die Option heißt jetzt „Steuerung über das zentrale Bedienelement (BDE) erlauben“. An einem Gerät getestet
 - Mit derselben Option: Eco-Lüfterstufe (`unit.device.ecoFanLevel`, 0x0196, gemeinsam für beide Eco-Betriebsarten), alle 60 s gelesen. An einem Gerät getestet
+- Mit derselben Option: Freigabe der Wärmeelemente (`unit.device.heaterRelease`, 0x023F), alle 60 s gelesen. An zwei Geräten getestet
 
 ### 0.7.0 (2026-12-14)
 

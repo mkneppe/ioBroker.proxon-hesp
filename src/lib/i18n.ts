@@ -191,6 +191,17 @@ export const I18N: Record<string, Row> = {
         'Ступінь вентилятора в режимах Eco (записувана, SET 0x0196)',
         'Eco 运行模式的风机档位（可写，SET 0x0196）',
     ],
+    'Release of the electric heating elements (writable, SET 0x023F)': [
+        'Разрешение электрических нагревательных элементов (записываемое, SET 0x023F)',
+        'Libertação dos elementos de aquecimento elétricos (gravável, SET 0x023F)',
+        'Vrijgave van de elektrische verwarmingselementen (schrijfbaar, SET 0x023F)',
+        'Autorisation des éléments chauffants électriques (modifiable, SET 0x023F)',
+        'Abilitazione degli elementi riscaldanti elettrici (scrivibile, SET 0x023F)',
+        'Habilitación de los elementos calefactores eléctricos (escribible, SET 0x023F)',
+        'Zezwolenie na elektryczne elementy grzejne (zapisywalne, SET 0x023F)',
+        'Дозвіл електричних нагрівальних елементів (записуваний, SET 0x023F)',
+        '电加热元件许可（可写，SET 0x023F）',
+    ],
     'All registers seen on the bus': [
         'Все регистры, замеченные на шине',
         'Todos os registos observados no barramento',
