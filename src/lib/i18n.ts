@@ -202,6 +202,17 @@ export const I18N: Record<string, Row> = {
         'Дозвіл електричних нагрівальних елементів (записуваний, SET 0x023F)',
         '电加热元件许可（可写，SET 0x023F）',
     ],
+    'Release of active cooling (writable, SET 0x022A)': [
+        'Разрешение активного охлаждения (записываемое, SET 0x022A)',
+        'Libertação do arrefecimento ativo (gravável, SET 0x022A)',
+        'Vrijgave van actieve koeling (schrijfbaar, SET 0x022A)',
+        'Autorisation du refroidissement actif (modifiable, SET 0x022A)',
+        'Abilitazione del raffrescamento attivo (scrivibile, SET 0x022A)',
+        'Habilitación de la refrigeración activa (escribible, SET 0x022A)',
+        'Zezwolenie na aktywne chłodzenie (zapisywalne, SET 0x022A)',
+        'Дозвіл активного охолодження (записуваний, SET 0x022A)',
+        '主动制冷许可（可写，SET 0x022A）',
+    ],
     'All registers seen on the bus': [
         'Все регистры, замеченные на шине',
         'Todos os registos observados no barramento',
