@@ -116,7 +116,7 @@ h0 h1 h2 | id (uint32 LE) | len (nibbles) | payload | CRC16 LE
 Sources and acknowledgements: see [NOTICE.md](NOTICE.md).
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 0.8.0 (2026-12-29)
 
 - Optional: switch the operating mode (Off, Eco summer, Eco winter, Comfort) via the central control unit: new state `unit.device.operatingMode`, sent as SET `0x0191` to the BDE (found by scanning all BDE addresses; not part of its directory). Tested on one unit
 - Same option: start/stop intensive ventilation: new state `unit.device.intensiveVentilation`, sent as SET `0x019A` to the BDE. Tested on one unit

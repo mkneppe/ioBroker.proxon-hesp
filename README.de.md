@@ -140,7 +140,7 @@ Quellen und Danksagung: siehe [NOTICE.md](NOTICE.md).
 
 ## Changelog
 
-### **WORK IN PROGRESS**
+### 0.8.0 (2026-12-29)
 
 - Optional: Betriebsart (Aus, Eco-Sommer, Eco-Winter, Komfort) über das zentrale Bedienelement umschalten: neuer Datenpunkt `unit.device.operatingMode`, gesendet als SET `0x0191` an die BDE (gefunden durch Abfrage aller BDE-Adressen; steht nicht in ihrem Verzeichnis). An einem Gerät getestet
 - Mit derselben Option: Intensivlüftung starten/beenden: neuer Datenpunkt `unit.device.intensiveVentilation`, gesendet als SET `0x019A` an die BDE. An einem Gerät getestet
