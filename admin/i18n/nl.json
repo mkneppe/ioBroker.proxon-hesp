@@ -79,5 +79,7 @@
     "odd": "vreemd",
     "uint16": "uint16",
     "uint32": "uint32",
-    "uint8": "uint8"
+    "uint8": "uint8",
+    "Allow control via the central control unit (BDE)": "Bediening via het centrale bedieningspaneel (BDE) toestaan",
+    "Writes to the central control unit (BDE): operating mode (SET 0x0191: Off, Eco summer, Eco winter, Comfort), intensive ventilation on/off (SET 0x019A), its duration (SET 0x0195), the fan level of the Eco modes (SET 0x0196, 1–4), the release of the electric heating elements (SET 0x023F), the release of active cooling (SET 0x022A) and the BDE setpoint (SET 0x0194, limited to the setpoint range above). The BDE shows the change and passes it on. Creates the states unit.device.operatingMode, intensiveVentilation, intensiveDuration, ecoFanLevel, heaterRelease, coolingRelease and controlPanelSetpoint. Save after enabling.": "Schrijft naar het centrale bedieningspaneel (BDE): bedrijfsmodus (SET 0x0191: Uit, Eco zomer, Eco winter, Comfort), intensieve ventilatie aan/uit (SET 0x019A), de duur ervan (SET 0x0195), de ventilatorstand van de Eco-modi (SET 0x0196, 1–4), de vrijgave van de elektrische verwarmingselementen (SET 0x023F), de vrijgave van actieve koeling (SET 0x022A) en de setpoint van de BDE (SET 0x0194, beperkt tot het setpointbereik hierboven). De BDE toont de wijziging en geeft deze door. Maakt de states unit.device.operatingMode, intensiveVentilation, intensiveDuration, ecoFanLevel, heaterRelease, coolingRelease en controlPanelSetpoint aan. Na het inschakelen opslaan."
 }

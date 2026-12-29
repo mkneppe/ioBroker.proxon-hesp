@@ -175,6 +175,7 @@
     "writeStep": 1,
     "allowHeaterWrite": false,
     "allowClockWrite": false,
+    "allowModeWrite": false,
     "clockOffsetMin": 0,
     "pollEnabled": false,
     "pollMinutes": 60,

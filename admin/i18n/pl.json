@@ -79,5 +79,7 @@
     "odd": "dziwne",
     "uint16": "uint16",
     "uint32": "uint32",
-    "uint8": "uint8"
+    "uint8": "uint8",
+    "Allow control via the central control unit (BDE)": "Zezwól na sterowanie przez centralny panel sterowania (BDE)",
+    "Writes to the central control unit (BDE): operating mode (SET 0x0191: Off, Eco summer, Eco winter, Comfort), intensive ventilation on/off (SET 0x019A), its duration (SET 0x0195), the fan level of the Eco modes (SET 0x0196, 1–4), the release of the electric heating elements (SET 0x023F), the release of active cooling (SET 0x022A) and the BDE setpoint (SET 0x0194, limited to the setpoint range above). The BDE shows the change and passes it on. Creates the states unit.device.operatingMode, intensiveVentilation, intensiveDuration, ecoFanLevel, heaterRelease, coolingRelease and controlPanelSetpoint. Save after enabling.": "Zapisuje do centralnego panelu sterowania (BDE): tryb pracy (SET 0x0191: Wył., Eco lato, Eco zima, Komfort), wentylację intensywną wł./wył. (SET 0x019A), jej czas trwania (SET 0x0195), stopień wentylatora trybów Eco (SET 0x0196, 1–4), zezwolenie na elektryczne elementy grzejne (SET 0x023F), zezwolenie na aktywne chłodzenie (SET 0x022A) i wartość zadaną BDE (SET 0x0194, ograniczoną do powyższego zakresu). BDE pokazuje zmianę i przekazuje ją dalej. Tworzy stany unit.device.operatingMode, intensiveVentilation, intensiveDuration, ecoFanLevel, heaterRelease, coolingRelease i controlPanelSetpoint. Zapisz po włączeniu."
 }
