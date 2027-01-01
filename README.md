@@ -204,4 +204,4 @@ Sources and acknowledgements: see [NOTICE.md](NOTICE.md).
 
 MIT License, see [LICENSE](LICENSE).
 
-Copyright (c) 2026 Martin <mkspam@kneppe.org>
+Copyright (c) 2026-2027 Martin <mkspam@kneppe.org>
